@@ -1,0 +1,8 @@
+# robots.txt
+User-agent: *
+Allow: /
+Disallow: /service-worker.js
+
+# Prevent crawling of admin or dev paths
+Disallow: /dev/
+Disallow: /tests/

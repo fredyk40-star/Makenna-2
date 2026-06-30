@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Makenna Alphabet Learning</title>
+
+  <!-- SEO -->
+  <meta name="description" content="Makenna Alphabet Learning App - Fun way for kids to learn letters, vowels and consonants with sound.">
+
+  <!-- Apple PWA support -->
+   <!-- PWA -->
+<link rel="manifest" href="manifest.json">
+
+<meta name="theme-color" content="#ff006a">
+<meta name="msapplication-navbutton-color" content="#ff006a">
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Makenna Alphabet Learning">
+  
+  <link rel="apple-touch-icon" href="icon.png">
+
+  <!-- styles -->
+  <link rel="stylesheet" href="style.css?v=5">
+  <!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://googletagmanager.com"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-XXXXXXXXXX');
+</script>
+
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loadingScreen" class="loading-screen">
+    <div class="loader">
+      <div class="loader-letter">A</div>
+      <div class="loader-dots">
+        <span></span><span></span><span></span>
+      </div>
+      <p>Loading...</p>
+    </div>
+  </div>
+  <div id="app" role="main" style="display: none;">
+  <header class="app-header">
+    <h1>Makenna's Alphabet</h1>
+    <p class="subhead">learn &amp; play with letters!</p>
+    <div class="header-controls">
+      <button id="writingBtn" class="header-btn">✏️ Writing</button>
+      <button id="gameBtn" class="header-btn">🎮 Matching</button>
+      <button id="voiceBtn" class="header-btn">🎤 Voice</button>
+      <button id="voiceTypeBtn" class="header-btn">👶 Child Voice</button>
+      <!-- Replace the language button with this dropdown -->
+<div class="language-selector">
+  <button id="languageToggle" class="lang-btn">🌐 English</button>
+  <div id="languageDropdown" class="language-dropdown" style="display: none;">
+    <button class="lang-option" data-lang="en">🇬🇧 English</button>
+    <button class="lang-option" data-lang="fr">🇫🇷 Français</button>
+    <button class="lang-option" data-lang="tw">🇬🇭 Twi</button>
+    <button class="lang-option" data-lang="es">🇪🇸 Español</button>
+    <button class="lang-option" data-lang="pt">🇵🇹 Português</button>
+    <button class="lang-option" data-lang="ar">🇸🇦 العربية</button>
+    <button class="lang-option" data-lang="zh">🇨🇳 中文</button>
+  </div>
+</div>
+    </div>
+    <div class="progress-badge" id="progressBadge" aria-live="polite">⭐ 0 / 26</div>
+  </header>
+
+  <nav class="tab-nav" role="tablist">
+    <button class="tab-btn active" data-tab="alphabet" role="tab" aria-selected="true">🔤 All</button>
+    <button class="tab-btn" data-tab="vowels" role="tab" aria-selected="false">🔊 Vowels</button>
+    <button class="tab-btn" data-tab="consonants" role="tab" aria-selected="false">🧩 Consonants</button>
+  </nav>
+
+  <section class="cards-grid" id="cardsGrid" aria-label="Alphabet cards"></section>
+
+  <div id="celebrationToast" class="celebration-toast" aria-hidden="true">🎉✨</div>
+
+  <!-- Writing Overlay - REPLACE the existing writing overlay with this -->
+<div id="writingOverlay" class="writing-overlay">
+  <div class="writing-container">
+    <button id="closeWriting" class="close-btn">✕</button>
+    <h2>✏️ Writing Practice</h2>
+    
+    <!-- Letter Display & Voice Instructions -->
+    <div id="writingInstructions" class="writing-instructions">
+      <p class="instruction-text">🔊 <span id="voiceInstruction">Let's learn to write!</span></p>
+      <div class="letter-display">
+        <span id="writingCapital" class="writing-capital">A</span>
+        <span id="writingLower" class="writing-lower">a</span>
+      </div>
+    </div>
+    
+    <!-- Drawing Canvas -->
+    <div class="canvas-container">
+      <canvas id="writingCanvas" width="400" height="300"></canvas>
+      <div class="canvas-overlay" id="canvasOverlay">
+        <div class="trace-guide" id="traceGuide">✏️ Trace the letter</div>
+      </div>
+    </div>
+    
+    <!-- Color Palette -->
+    <div class="color-palette">
+      <button class="color-btn active" data-color="#7c3aed" style="background: #7c3aed;"></button>
+      <button class="color-btn" data-color="#ef4444" style="background: #ef4444;"></button>
+      <button class="color-btn" data-color="#3b82f6" style="background: #3b82f6;"></button>
+      <button class="color-btn" data-color="#22c55e" style="background: #22c55e;"></button>
+      <button class="color-btn" data-color="#f59e0b" style="background: #f59e0b;"></button>
+      <button class="color-btn" data-color="#ec4899" style="background: #ec4899;"></button>
+      <button class="color-btn" data-color="#14b8a6" style="background: #14b8a6;"></button>
+      <button class="color-btn" data-color="#f97316" style="background: #f97316;"></button>
+    </div>
+    
+    <!-- Controls -->
+    <div class="writing-controls">
+      <button id="clearCanvas" class="action-btn secondary">🗑️ Clear</button>
+      <button id="nextLetter" class="action-btn">Next Letter →</button>
+      <button id="exitWriting" class="action-btn secondary">🚪 Exit</button>
+    </div>
+    
+    <!-- Progress -->
+    <div class="writing-progress">
+      <span id="writingProgress">⭐ 0 letters learned</span>
+    </div>
+    
+    <div class="writing-tips">
+      <p>💡 <span id="tipText">Start at the top, then go down!</span></p>
+    </div>
+  </div>
+</div>
+
+  <!-- Letter Detail Popup -->
+  <div id="letterPopup" class="letter-popup" style="display: none;">
+    <div class="popup-content">
+      <!-- Close Button -->
+      <button id="closePopup" class="popup-close">✕</button>
+      
+      <!-- Main Letter Display -->
+      <div class="popup-letters">
+        <span class="popup-uppercase" id="popupUpper">A</span>
+        <span class="popup-lowercase" id="popupLower">a</span>
+      </div>
+      
+      <!-- Emoji and Example -->
+      <div class="popup-emoji" id="popupEmoji">🍎</div>
+      <div class="popup-example" id="popupExample">A is for Apple</div>
+      
+      <!-- Sentence with Highlighted Letter -->
+      <div class="popup-sentence" id="popupSentence">
+        <span class="highlight-letter">A</span> is for <span class="highlight-letter">A</span>pple
+      </div>
+      
+      <!-- Progress Bar -->
+      <div class="popup-progress">
+        <div class="progress-bar" id="popupProgress" style="width: 0%;"></div>
+      </div>
+      
+      <!-- Navigation Buttons (Previous/Next) -->
+      <div class="popup-nav">
+        <button id="prevLetterBtn" class="nav-btn">◀ Previous</button>
+        <button id="nextLetterBtn" class="nav-btn">Next ▶</button>
+      </div>
+      
+      <!-- Action Buttons -->
+      <div class="popup-actions">
+        <button id="continueBtn" class="continue-btn">👍 Continue Learning</button>
+      </div>
+      
+      <!-- Hint -->
+      <div class="popup-hint">🔊 Listen to the pronunciation</div>
+    </div>
+  </div>
+    <!-- Footer -->
+  <footer class="app-footer">
+    <div class="footer-content">
+      <div class="footer-heart">💖</div>
+      <div class="footer-name">
+        <span class="name-emoji">✨</span>
+        <span class="name-text">Fred</span>
+        <span class="name-emoji">✨</span>
+      </div>
+      <p class="footer-credit">Made with love for Makenna 💕</p>
+      <div class="footer-social">
+        <span class="footer-year">© 2026</span>
+        <span class="footer-dot">•</span>
+        <span class="footer-version">v3.0</span>
+      </div>
+    </div>
+  </footer>
+</div>
+</div>
+  <script src="app.js?v=5"></script>
+</body>
+</html>

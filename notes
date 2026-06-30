@@ -1,0 +1,111 @@
+service-worker.js (Option 1):
+// service-worker.js
+const CACHE_NAME = 'makenna-alphabet-v3'; // ← CHANGED TO V3
+const ASSETS_TO_CACHE = [
+  '/',
+  '/index.html',
+  '/style.css',
+  '/app.js',
+  '/manifest.json',
+  '/service-worker.js'
+];
+
+
+
+
+
+index.html (Option 2):
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+  <title>Makenna Alphabet Learning</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#7c3aed">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="style.css?v=3"> <!-- ← ADDED v=3 -->
+</head>
+<body>
+  <!-- ... rest of HTML ... -->
+  <script src="app.js?v=3"></script> <!-- ← ADDED v=3 -->
+</body>
+</html>
+
+
+
+
+
+
+
+app.js (Option 4) - In registerServiceWorker:
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('service-worker.js')
+      .then(registration => {
+        // === ADD THIS: Check for updates ===
+        registration.addEventListener('updatefound', () => {
+          const newWorker = registration.installing;
+          newWorker.addEventListener('statechange', () => {
+            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              // New version available - reload
+              if (confirm('A new version is available! Reload to update?')) {
+                window.location.reload();
+              }
+            }
+          });
+        });
+        // === END ADD ===
+      })
+      .catch(() => { /* silent fail */ });
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+🔄 How It Works Together:
+When You Make Changes	What Happens
+1. Update CACHE_NAME to v4	Service worker recognizes new version
+2. Update HTML version to ?v=4	Browser downloads fresh CSS/JS
+3. User visits page	New service worker installs in background
+4. User sees "A new version is available!"	Option 4 shows the update prompt
+5. User clicks "OK"	Page reloads with fresh content
+6. Old cache is deleted	Clean and updated!
+🎯 Quick Testing:
+After making all three changes:
+
+Close all tabs of your app
+
+Open the app in a new tab
+
+You should see the update prompt
+
+Click "OK" to reload
+
+Your changes should appear!
+
+⚠️ Important Reminder:
+Every time you make changes to your app, remember to:
+
+Update CACHE_NAME (v3 → v4 → v5, etc.)
+
+Update version numbers in index.html (?v=3 → ?v=4)
+
+This forces the browser to fetch fresh files
+
+Now your updates will appear much faster! 🚀
