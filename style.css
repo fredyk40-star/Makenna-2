@@ -42,12 +42,12 @@ body {
   background-clip: text;
   color: transparent;
   letter-spacing: -0.5px;
-  text-shadow: 0 2px 12px rgba(168, 85, 247, 0.2);
+  text-shadow: 0 2px 12px rgba(255, 0, 64, 0.2);
 }
 
 .subhead {
   font-size: 1rem;
-  color: #4b3b6b;
+  color: #6b3b55;
   font-weight: 500;
   margin-top: -4px;
   opacity: 0.8;
@@ -1831,10 +1831,10 @@ backdrop-filter: blur(8px);
   }
   
   .popup-letters .upper {
-    color: #a855f7;
+    color: #fd003f;
   }
   
   .popup-letters .lower {
-    color: #b0a0c8;
+    color: #fd003f;
   }
 }
