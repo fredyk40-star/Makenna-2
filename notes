@@ -1,3 +1,13 @@
+🔒 Parent Dashboard Password
+The default password is: Makenna2026
+
+To change it, find this line in app.js:
+
+const PARENT_PASSWORD = 'Makenna2026'; // Strong password - change this!
+
+
+
+
 📋 Complete Update Process (One Go)
 bash
 cd ~/Desktop/A
@@ -119,3 +129,10 @@ Update version numbers in index.html (?v=3 → ?v=4)
 This forces the browser to fetch fresh files
 
 Now your updates will appear much faster! 🚀
+
+
+
+
+
+
+

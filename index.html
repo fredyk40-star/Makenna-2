@@ -23,7 +23,7 @@
   <link rel="apple-touch-icon" href="icon.png">
 
   <!-- styles -->
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <!-- Global site tag (gtag.js) - Google Analytics -->
 <script async src="https://googletagmanager.com"></script>
 <script>
@@ -36,10 +36,79 @@
 
 </head>
 <body>
+  <!-- Welcome Screen -->
+<div id="welcomeScreen" class="welcome-screen">
+  <div class="welcome-content">
+    <!-- Animated Girl -->
+    <div class="welcome-girl">
+      <div class="girl-animation">
+        <div class="girl-head">
+          <div class="girl-hair"></div>
+          <div class="girl-face">
+            <div class="girl-eyes">
+              <div class="girl-eye left-eye">
+                <div class="girl-pupil"></div>
+              </div>
+              <div class="girl-eye right-eye">
+                <div class="girl-pupil"></div>
+              </div>
+            </div>
+            <div class="girl-mouth smile"></div>
+            <div class="girl-cheeks">
+              <div class="girl-cheek left-cheek"></div>
+              <div class="girl-cheek right-cheek"></div>
+            </div>
+          </div>
+          <div class="girl-bow"></div>
+        </div>
+        <div class="girl-body">
+          <div class="girl-dress">
+            <div class="girl-arm left-arm"></div>
+            <div class="girl-arm right-arm"></div>
+            <div class="girl-heart">💖</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Welcome Text -->
+    <div class="welcome-text">
+      <div class="welcome-hearts">
+        <span class="heart-float">💕</span>
+        <span class="heart-float">💖</span>
+        <span class="heart-float">💕</span>
+      </div>
+      <h1 class="welcome-title">
+        <span class="welcome-emoji">👋</span>
+        Welcome Makenna!
+        <span class="welcome-emoji">🌟</span>
+      </h1>
+      <p class="welcome-subtitle">Let's have fun learning together!</p>
+    </div>
+    
+    <!-- Time and Date (Ghana Time) -->
+    <div class="welcome-time">
+      <div class="time-display" id="welcomeTime">
+        <span class="time-icon">🕐</span>
+        <span class="time-text" id="timeText">Loading time...</span>
+      </div>
+      <div class="date-display" id="welcomeDate">
+        <span class="date-icon">📅</span>
+        <span class="date-text" id="dateText">Loading date...</span>
+      </div>
+    </div>
+    
+    <!-- Enter Button -->
+    <button id="enterAppBtn" class="enter-btn">
+      <span class="enter-text">Let's Go! 🚀</span>
+      <span class="enter-arrow">→</span>
+    </button>
+  </div>
+</div>
   <!-- Loading Screen -->
   <div id="loadingScreen" class="loading-screen">
     <div class="loader">
-      <div class="loader-letter">A</div>
+      <div class="loader-letter">Makenna Loading Screen</div>
       <div class="loader-dots">
         <span></span><span></span><span></span>
       </div>
@@ -51,18 +120,29 @@
     <h1>Makenna's Alphabet</h1>
     <p class="subhead">learn &amp; play with letters!</p>
     <div class="header-controls">
-      <button id="writingBtn" class="header-btn">✏️ Writing</button>
-      <button id="gameBtn" class="header-btn">🎮 Matching</button>
-      <button id="voiceBtn" class="header-btn">🎤 Voice</button>
-      <button id="voiceTypeBtn" class="header-btn">👶 Child Voice</button>
-      <!-- Replace the language button with this dropdown -->
-<div class="language-selector">
-  <button id="languageToggle" class="lang-btn">🌐 English</button>
-  <div id="languageDropdown" class="language-dropdown" style="display: none;">
-    <button class="lang-option" data-lang="en">🇬🇧 English</button>
-    <button class="lang-option" data-lang="fr">🇫🇷 Français</button>
-    <button class="lang-option" data-lang="tw">🇬🇭 Twi</button>
-    <button class="lang-option" data-lang="es">🇪🇸 Español</button>
+  <button id="writingBtn" class="header-btn">✏️ Writing</button>
+  <button id="gameBtn" class="header-btn">🎮 Matching</button>
+  <button id="voiceBtn" class="header-btn">🎤 Voice</button>
+  <button id="huntBtn" class="header-btn">🔍 Letter Hunt</button>
+  <button id="coloringBtn" class="header-btn">🎨 Coloring</button>
+  <button id="storyBtn" class="header-btn">📖 Story</button>
+  <button id="songBtn" class="header-btn">🎵 Song</button>
+  <button id="voiceTypeBtn" class="header-btn">👶 Child Voice</button>
+  <button id="voiceNavBtn" class="header-btn">🎙️ Voice Nav</button>
+  <button id="themeBtn" class="header-btn">🎨 Theme</button>
+  <button id="nightModeBtn" class="header-btn">🌙 Night Mode</button>
+  <button id="avatarBtn" class="header-btn">🧒 Avatar</button>
+  <button id="dictionaryBtn" class="header-btn">📖 Dictionary</button>
+  <button id="dashboardBtn" class="header-btn">📊 Progress</button>
+  <button id="parentBtn" class="header-btn">👨‍👩‍👧 Parent</button>
+
+  <div class="language-selector">
+    <button id="languageToggle" class="lang-btn">🌐 English</button>
+    <div id="languageDropdown" class="language-dropdown" style="display: none;">
+      <button class="lang-option" data-lang="en">🇬🇧 English</button>
+      <button class="lang-option" data-lang="fr">🇫🇷 Français</button>
+      <button class="lang-option" data-lang="tw">🇬🇭 Twi</button>
+      <button class="lang-option" data-lang="es">🇪🇸 Español</button>
     <button class="lang-option" data-lang="pt">🇵🇹 Português</button>
     <button class="lang-option" data-lang="ar">🇸🇦 العربية</button>
     <button class="lang-option" data-lang="zh">🇨🇳 中文</button>
@@ -198,6 +278,6 @@
   </footer>
 </div>
 </div>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
