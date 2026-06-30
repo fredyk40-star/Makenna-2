@@ -1,6 +1,16 @@
+📋 Complete Update Process (One Go)
+bash
+cd ~/Desktop/A
+git add .
+git commit -m "Update: [describe what you changed]"
+git push origin main
+
+
+
+
 service-worker.js (Option 1):
 // service-worker.js
-const CACHE_NAME = 'makenna-alphabet-v3'; // ← CHANGED TO V3
+const CACHE_NAME = 'makenna-alphabet-v4'; // ← CHANGED TO V4
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -25,7 +35,7 @@ index.html (Option 2):
   <meta name="theme-color" content="#7c3aed">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="style.css?v=3"> <!-- ← ADDED v=3 -->
+  <link rel="stylesheet" href="style.css?v=4"> <!-- ← ADDED v=4 -->
 </head>
 <body>
   <!-- ... rest of HTML ... -->

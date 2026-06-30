@@ -249,6 +249,12 @@
 
   // ---------- SPEECH SYNTHESIS ----------
   function speakLetter(letter, language = null) {
+    // Check if online
+  if (!navigator.onLine) {
+    // Show a toast message
+    showToast('🔊 Please connect to the internet for voice features!');
+    return;
+  }
     if (!window.speechSynthesis) {
       console.warn('Speech Synthesis not available');
       return;
@@ -350,6 +356,38 @@
       toastTimer = null;
     }, 700);
   }
+
+  // ---------- TOAST NOTIFICATION ----------
+function showToast(message) {
+  const toast = document.getElementById('celebrationToast');
+  if (!toast) return;
+  
+  // Save original styles
+  const originalBackground = toast.style.background;
+  const originalColor = toast.style.color;
+  const originalDisplay = toast.style.display;
+  
+  // Set toast styles
+  toast.textContent = message;
+  toast.style.background = '#f59e0b';
+  toast.style.color = 'white';
+  toast.style.display = 'block';
+  toast.style.fontSize = '1rem';
+  toast.style.padding = '16px 24px';
+  toast.style.borderRadius = '16px';
+  
+  // Auto-hide after 3 seconds
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.style.display = 'none';
+    toast.style.background = originalBackground || '';
+    toast.style.color = originalColor || '';
+    toast.style.fontSize = '';
+    toast.style.padding = '';
+    toast.style.borderRadius = '';
+    toastTimer = null;
+  }, 3000);
+}
 
   // ---------- CONFETTI EFFECT ----------
   function createConfetti() {
