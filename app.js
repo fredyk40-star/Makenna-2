@@ -145,6 +145,25 @@
     Y: 'Y 是溜溜球 🪀', Z: 'Z 是斑马 🦓'
   };
 
+  const BUTTON_LABELS = {
+    game: '🎮 Matching',
+    gameOn: '🎮 Matching ON',
+    voice: '🎤 Voice',
+    voiceOn: '🎤 Voice ON',
+    childVoice: '👶 Child Voice',
+    childVoiceOn: '🧒 Child Voice ON',
+    hunt: '🔍 Letter Hunt',
+    huntOn: '🔍 Letter Hunt ON',
+    voiceNav: '🎙️ Voice Nav',
+    voiceNavOn: '🎙️ Voice Nav ON',
+    story: '📖 Story',
+    storyOn: '📖 Story ON',
+    song: '🎵 Song',
+    songOn: '🎵 Song ON',
+    nightMode: '🌙 Night Mode',
+    nightModeOn: '🌙 Night Mode ON'
+  };
+
 
 
   // ============================================
@@ -153,6 +172,38 @@
 
 // Ghana Timezone (UTC+0)
 const GHANA_TIMEZONE = 'Africa/Accra';
+let appStarted = false;
+
+function startApp() {
+  if (appStarted) {
+    return;
+  }
+
+  appStarted = true;
+
+  const loadingScreen = document.getElementById('loadingScreen');
+  const app = document.getElementById('app');
+
+  if (loadingScreen) {
+    loadingScreen.classList.add('hidden');
+    loadingScreen.style.display = 'none';
+  }
+
+  if (app) {
+    app.style.display = 'block';
+    app.classList.add('visible');
+  }
+
+  initTabs();
+  initButtons();
+  initWritingCanvas();
+  initVoiceRecognition();
+  loadVoiceSettings();
+  loadProgress();
+  renderCards();
+  registerServiceWorker();
+  loadNightMode();
+}
 
 function updateGhanaTime() {
   const now = new Date();
@@ -206,50 +257,67 @@ function initWelcomeScreen() {
   // Enter button click handler
   const enterBtn = document.getElementById('enterAppBtn');
   const welcomeScreen = document.getElementById('welcomeScreen');
-  const app = document.getElementById('app');
+  const enterApp = () => {
+    if (!enterBtn || enterBtn.disabled) {
+      return;
+    }
+
+    // Disable button to prevent double-click
+    enterBtn.disabled = true;
+    enterBtn.textContent = '🚀 Entering...';
+
+    // Voice greeting
+    try {
+      if (window.speechSynthesis) {
+        speakLetter('Welcome Makenna! Let\'s have fun learning! 🎉');
+      }
+    } catch (e) {
+      console.log('Voice greeting skipped');
+    }
+
+    // Zoom out animation
+    if (welcomeScreen) {
+      welcomeScreen.classList.add('zoom-out');
+    }
+
+    // After animation completes
+    setTimeout(() => {
+      if (welcomeScreen) {
+        welcomeScreen.style.display = 'none';
+      }
+
+      startApp();
+      clearInterval(timeInterval);
+    }, 800);
+  };
   
   if (enterBtn) {
-    enterBtn.addEventListener('click', function() {
-      // Play a happy sound effect (optional)
-      speakLetter('Welcome Makenna! Let\'s have fun learning! 🎉');
-      
-      // Animate welcome screen out
-      welcomeScreen.classList.add('zoom-out');
-      
-      // After animation, show app
-      setTimeout(() => {
-        welcomeScreen.style.display = 'none';
-        app.classList.add('visible');
-        
-        // Start the app
-        if (typeof init === 'function') {
-          init();
-        }
-        
-        // Clear the time interval
-        clearInterval(timeInterval);
-      }, 800);
-    });
+    enterBtn.addEventListener('click', enterApp);
+
+    // Auto-enter after 8 seconds
+    const autoEnterTimer = setTimeout(() => {
+      if (welcomeScreen && welcomeScreen.style.display !== 'none') {
+        enterApp();
+      }
+    }, 8000);
+
+    // Store timer for cleanup
+    window._autoEnterTimer = autoEnterTimer;
   }
-  
-  // Auto-enter after 5 seconds (optional - can be removed)
-  let autoEnterTimer = setTimeout(() => {
-    if (enterBtn && welcomeScreen.style.display !== 'none') {
-      enterBtn.click();
-    }
-  }, 8000);
-  
-  // Store timer for cleanup
-  window._autoEnterTimer = autoEnterTimer;
 }
 
 // Initialize welcome screen when DOM is ready
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', function() {
     // Show welcome screen first
+    const loadingScreen = document.getElementById('loadingScreen');
     const welcomeScreen = document.getElementById('welcomeScreen');
     const app = document.getElementById('app');
     
+    if (loadingScreen) {
+      loadingScreen.classList.add('hidden');
+      loadingScreen.style.display = 'none';
+    }
     if (welcomeScreen) {
       welcomeScreen.style.display = 'flex';
     }
@@ -260,6 +328,11 @@ if (document.readyState === 'loading') {
     initWelcomeScreen();
   });
 } else {
+      const loadingScreen = document.getElementById('loadingScreen');
+      if (loadingScreen) {
+        loadingScreen.classList.add('hidden');
+        loadingScreen.style.display = 'none';
+      }
   initWelcomeScreen();
 }
 
@@ -307,6 +380,18 @@ if (document.readyState === 'loading') {
   let gameCorrectCount = 0;
   let gameWrongCount = 0;
   let isGameActive = false;
+  let lastSpokenText = '';
+  let lastSpokenAt = 0;
+  let cachedSpeechVoices = [];
+  const DEFAULT_VOICE_SETTINGS = {
+    adultRate: 0.8,
+    adultPitch: 1.03,
+    adultVolume: 1,
+    childRate: 0.72,
+    childPitch: 1.2,
+    childVolume: 0.92
+  };
+  let voiceSettings = { ...DEFAULT_VOICE_SETTINGS };
 
   // Writing Practice State
   let selectedColor = '#7c3aed';
@@ -369,23 +454,132 @@ if (document.readyState === 'loading') {
     }
   };
 
+  function refreshSpeechVoices() {
+    if (!window.speechSynthesis) {
+      return [];
+    }
+
+    const voices = window.speechSynthesis.getVoices();
+    if (Array.isArray(voices) && voices.length > 0) {
+      cachedSpeechVoices = voices;
+    }
+
+    return cachedSpeechVoices;
+  }
+
+  function clampVoiceValue(value, min, max, fallback) {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) {
+      return fallback;
+    }
+    return Math.min(max, Math.max(min, numeric));
+  }
+
+  function loadVoiceSettings() {
+    try {
+      const stored = localStorage.getItem('makenna_voice_settings');
+      if (!stored) {
+        voiceSettings = { ...DEFAULT_VOICE_SETTINGS };
+        return;
+      }
+
+      const parsed = JSON.parse(stored);
+      voiceSettings = {
+        adultRate: clampVoiceValue(parsed.adultRate, 0.6, 1.2, DEFAULT_VOICE_SETTINGS.adultRate),
+        adultPitch: clampVoiceValue(parsed.adultPitch, 0.8, 1.5, DEFAULT_VOICE_SETTINGS.adultPitch),
+        adultVolume: clampVoiceValue(parsed.adultVolume, 0.3, 1, DEFAULT_VOICE_SETTINGS.adultVolume),
+        childRate: clampVoiceValue(parsed.childRate, 0.55, 1.05, DEFAULT_VOICE_SETTINGS.childRate),
+        childPitch: clampVoiceValue(parsed.childPitch, 0.9, 1.6, DEFAULT_VOICE_SETTINGS.childPitch),
+        childVolume: clampVoiceValue(parsed.childVolume, 0.3, 1, DEFAULT_VOICE_SETTINGS.childVolume)
+      };
+    } catch (_) {
+      voiceSettings = { ...DEFAULT_VOICE_SETTINGS };
+    }
+  }
+
+  function saveVoiceSettings() {
+    try {
+      localStorage.setItem('makenna_voice_settings', JSON.stringify(voiceSettings));
+    } catch (_) {
+      console.warn('Could not save voice settings');
+    }
+  }
+
+  function scoreVoice(voice, langCode, prefersChildVoice) {
+    let score = 0;
+    const voiceName = `${voice.name || ''} ${voice.voiceURI || ''}`.toLowerCase();
+    const [primaryLang] = langCode.toLowerCase().split('-');
+
+    if ((voice.lang || '').toLowerCase() === langCode.toLowerCase()) {
+      score += 12;
+    } else if ((voice.lang || '').toLowerCase().startsWith(primaryLang)) {
+      score += 8;
+    }
+
+    if (voice.localService) {
+      score += 2;
+    }
+
+    if (/natural|neural|online|premium|enhanced/.test(voiceName)) {
+      score += 4;
+    }
+
+    if (/microsoft|google|samantha|zira|aria|jenny|guy|davis|mark/.test(voiceName)) {
+      score += 2;
+    }
+
+    if (prefersChildVoice) {
+      if (/female|girl|child|kid|aria|jenny|zira|samantha/.test(voiceName)) {
+        score += 4;
+      }
+    } else if (/male|guy|david|mark|davis/.test(voiceName)) {
+      score += 1;
+    }
+
+    return score;
+  }
+
+  function getPreferredVoice(langCode, prefersChildVoice) {
+    const voices = refreshSpeechVoices();
+    if (!voices.length) {
+      return null;
+    }
+
+    const ranked = voices
+      .map(voice => ({ voice, score: scoreVoice(voice, langCode, prefersChildVoice) }))
+      .sort((left, right) => right.score - left.score);
+
+    return ranked[0] && ranked[0].score > 0 ? ranked[0].voice : null;
+  }
+
+  function getVoiceSettings(prefersChildVoice, langCode) {
+    const isNonLatinLanguage = /^ar|zh/.test(langCode.toLowerCase());
+
+    if (prefersChildVoice) {
+      return {
+        rate: isNonLatinLanguage ? Math.min(voiceSettings.childRate + 0.04, 1.05) : voiceSettings.childRate,
+        pitch: voiceSettings.childPitch,
+        volume: voiceSettings.childVolume
+      };
+    }
+
+    return {
+      rate: isNonLatinLanguage ? Math.min(voiceSettings.adultRate, 0.82) : voiceSettings.adultRate,
+      pitch: voiceSettings.adultPitch,
+      volume: voiceSettings.adultVolume
+    };
+  }
+
+  if (window.speechSynthesis) {
+    refreshSpeechVoices();
+    window.speechSynthesis.addEventListener('voiceschanged', refreshSpeechVoices);
+  }
+
   // ---------- SPEECH SYNTHESIS ----------
   function speakLetter(letter, language = null) {
-    // Check if online
-  if (!navigator.onLine) {
-    // Show a toast message
-    showToast('🔊 Please connect to the internet for voice features!');
-    return;
-  }
     if (!window.speechSynthesis) {
       console.warn('Speech Synthesis not available');
       return;
-    }
-    
-    try {
-      window.speechSynthesis.cancel();
-    } catch (e) {
-      console.warn('Speech cancel error:', e);
     }
 
     const lang = language || currentLanguage;
@@ -397,6 +591,21 @@ if (document.readyState === 'loading') {
       textToSpeak = langData.associations[letter];
     }
 
+    const normalizedText = String(textToSpeak).trim();
+    const now = Date.now();
+    if (normalizedText && normalizedText === lastSpokenText && now - lastSpokenAt < 900) {
+      return;
+    }
+
+    lastSpokenText = normalizedText;
+    lastSpokenAt = now;
+
+    try {
+      window.speechSynthesis.cancel();
+    } catch (e) {
+      console.warn('Speech cancel error:', e);
+    }
+
     const utterance = new SpeechSynthesisUtterance(textToSpeak);
     
     if (langData && langData.voiceLang) {
@@ -404,16 +613,16 @@ if (document.readyState === 'loading') {
     } else {
       utterance.lang = 'en-US';
     }
-    
-    if (useChildVoice) {
-      utterance.rate = 0.8;
-      utterance.pitch = 1.8;
-    } else {
-      utterance.rate = 0.6;
-      utterance.pitch = 1.0;
+
+    const preferredVoice = getPreferredVoice(utterance.lang, useChildVoice);
+    if (preferredVoice) {
+      utterance.voice = preferredVoice;
     }
-    
-    utterance.volume = 1;
+
+    const speechSettings = getVoiceSettings(useChildVoice, utterance.lang);
+    utterance.rate = speechSettings.rate;
+    utterance.pitch = speechSettings.pitch;
+    utterance.volume = speechSettings.volume;
     window.speechSynthesis.speak(utterance);
   }
 
@@ -422,13 +631,208 @@ if (document.readyState === 'loading') {
     useChildVoice = !useChildVoice;
     const voiceTypeBtn = document.getElementById('voiceTypeBtn');
     if (voiceTypeBtn) {
-      voiceTypeBtn.textContent = useChildVoice ? '🧒 Child Voice' : '👶 Adult Voice';
+      voiceTypeBtn.textContent = useChildVoice ? BUTTON_LABELS.childVoiceOn : BUTTON_LABELS.childVoice;
       voiceTypeBtn.classList.toggle('active', useChildVoice);
     }
-    speakLetter('Hello');
-    setTimeout(() => {
-      speakLetter('A');
-    }, 1500);
+    lastSpokenText = '';
+    speakLetter(useChildVoice ? 'Child voice is ready for Makenna.' : 'Normal voice is ready for Makenna.');
+  }
+
+  function formatVoiceValue(value) {
+    return Number(value).toFixed(2);
+  }
+
+  function openVoiceSettingsPanel() {
+    const existing = document.getElementById('voiceSettingsOverlay');
+    if (existing) {
+      existing.remove();
+      return;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'voice-settings-overlay';
+    overlay.id = 'voiceSettingsOverlay';
+    overlay.innerHTML = `
+      <div class="voice-settings-panel">
+        <button id="closeVoiceSettings" class="close-btn">✕</button>
+        <h2 class="voice-settings-title">🔊 Voice Settings</h2>
+        <p class="voice-settings-copy">Adjust speed, pitch, and volume for normal and child voices.</p>
+        <div class="voice-settings-grid">
+          <section class="voice-settings-card">
+            <h3>Normal Voice</h3>
+            <p>Used when child voice is off.</p>
+            <div class="voice-setting-row">
+              <label for="adultRate">Speed</label>
+              <output id="adultRateValue">${formatVoiceValue(voiceSettings.adultRate)}</output>
+              <input id="adultRate" type="range" min="0.60" max="1.20" step="0.01" value="${voiceSettings.adultRate}">
+            </div>
+            <div class="voice-setting-row">
+              <label for="adultPitch">Pitch</label>
+              <output id="adultPitchValue">${formatVoiceValue(voiceSettings.adultPitch)}</output>
+              <input id="adultPitch" type="range" min="0.80" max="1.50" step="0.01" value="${voiceSettings.adultPitch}">
+            </div>
+            <div class="voice-setting-row">
+              <label for="adultVolume">Volume</label>
+              <output id="adultVolumeValue">${formatVoiceValue(voiceSettings.adultVolume)}</output>
+              <input id="adultVolume" type="range" min="0.30" max="1.00" step="0.01" value="${voiceSettings.adultVolume}">
+            </div>
+            <button id="previewAdultVoice" class="action-btn secondary" type="button">▶ Preview Normal Voice</button>
+          </section>
+          <section class="voice-settings-card">
+            <h3>Child Voice</h3>
+            <p>Softer and slower for easier listening.</p>
+            <div class="voice-setting-row">
+              <label for="childRate">Speed</label>
+              <output id="childRateValue">${formatVoiceValue(voiceSettings.childRate)}</output>
+              <input id="childRate" type="range" min="0.55" max="1.05" step="0.01" value="${voiceSettings.childRate}">
+            </div>
+            <div class="voice-setting-row">
+              <label for="childPitch">Pitch</label>
+              <output id="childPitchValue">${formatVoiceValue(voiceSettings.childPitch)}</output>
+              <input id="childPitch" type="range" min="0.90" max="1.60" step="0.01" value="${voiceSettings.childPitch}">
+            </div>
+            <div class="voice-setting-row">
+              <label for="childVolume">Volume</label>
+              <output id="childVolumeValue">${formatVoiceValue(voiceSettings.childVolume)}</output>
+              <input id="childVolume" type="range" min="0.30" max="1.00" step="0.01" value="${voiceSettings.childVolume}">
+            </div>
+            <button id="previewChildVoice" class="action-btn secondary" type="button">▶ Preview Child Voice</button>
+          </section>
+        </div>
+        <div class="voice-settings-actions">
+          <button id="resetVoiceSettings" class="action-btn secondary" type="button">Reset Defaults</button>
+          <button id="saveVoiceSettings" class="action-btn" type="button">Save Settings</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('app').appendChild(overlay);
+
+    const binding = [
+      ['adultRate', 'adultRateValue', 'adultRate', 0.6, 1.2],
+      ['adultPitch', 'adultPitchValue', 'adultPitch', 0.8, 1.5],
+      ['adultVolume', 'adultVolumeValue', 'adultVolume', 0.3, 1],
+      ['childRate', 'childRateValue', 'childRate', 0.55, 1.05],
+      ['childPitch', 'childPitchValue', 'childPitch', 0.9, 1.6],
+      ['childVolume', 'childVolumeValue', 'childVolume', 0.3, 1]
+    ];
+
+    binding.forEach(([id, outId, key, min, max]) => {
+      const input = document.getElementById(id);
+      const output = document.getElementById(outId);
+      if (!input || !output) {
+        return;
+      }
+
+      input.addEventListener('input', () => {
+        const value = clampVoiceValue(input.value, min, max, voiceSettings[key]);
+        voiceSettings[key] = value;
+        output.textContent = formatVoiceValue(value);
+      });
+    });
+
+    document.getElementById('previewAdultVoice').addEventListener('click', () => {
+      const previousMode = useChildVoice;
+      useChildVoice = false;
+      lastSpokenText = '';
+      speakLetter('Hello Makenna. This is your normal voice.');
+      useChildVoice = previousMode;
+    });
+
+    document.getElementById('previewChildVoice').addEventListener('click', () => {
+      const previousMode = useChildVoice;
+      useChildVoice = true;
+      lastSpokenText = '';
+      speakLetter('Hello Makenna. This is your child voice.');
+      useChildVoice = previousMode;
+    });
+
+    document.getElementById('resetVoiceSettings').addEventListener('click', () => {
+      voiceSettings = { ...DEFAULT_VOICE_SETTINGS };
+      saveVoiceSettings();
+      overlay.remove();
+      openVoiceSettingsPanel();
+    });
+
+    document.getElementById('saveVoiceSettings').addEventListener('click', () => {
+      saveVoiceSettings();
+      overlay.remove();
+      showToast('🔊 Voice settings saved!');
+    });
+
+    document.getElementById('closeVoiceSettings').addEventListener('click', () => overlay.remove());
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) {
+        overlay.remove();
+      }
+    });
+  }
+
+  function openVoiceHelpPanel() {
+    const existing = document.getElementById('voiceHelpOverlay');
+    if (existing) {
+      existing.remove();
+      return;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'voice-help-overlay';
+    overlay.id = 'voiceHelpOverlay';
+    overlay.innerHTML = `
+      <div class="voice-help-panel">
+        <button id="closeVoiceHelp" class="close-btn">✕</button>
+        <h2 class="voice-help-title">💬 Voice Help</h2>
+        <p class="voice-help-copy">Say any of these commands to jump around the app faster.</p>
+
+        <div class="voice-help-section">
+          <h3>Alphabet Navigation</h3>
+          <div class="voice-help-chips">
+            <span class="voice-help-chip">show a</span>
+            <span class="voice-help-chip">show b</span>
+            <span class="voice-help-chip">letter c</span>
+            <span class="voice-help-chip">abc</span>
+            <span class="voice-help-chip">vowels</span>
+            <span class="voice-help-chip">consonants</span>
+          </div>
+        </div>
+
+        <div class="voice-help-section">
+          <h3>Activities</h3>
+          <div class="voice-help-chips">
+            <span class="voice-help-chip">game</span>
+            <span class="voice-help-chip">writing</span>
+            <span class="voice-help-chip">voice practice</span>
+            <span class="voice-help-chip">story</span>
+            <span class="voice-help-chip">song</span>
+          </div>
+        </div>
+
+        <div class="voice-help-section">
+          <h3>Language and Controls</h3>
+          <div class="voice-help-chips">
+            <span class="voice-help-chip">english</span>
+            <span class="voice-help-chip">french</span>
+            <span class="voice-help-chip">spanish</span>
+            <span class="voice-help-chip">portuguese</span>
+            <span class="voice-help-chip">arabic</span>
+            <span class="voice-help-chip">chinese</span>
+            <span class="voice-help-chip">twi</span>
+            <span class="voice-help-chip">stop voice</span>
+          </div>
+        </div>
+
+        <div class="voice-help-tip">Tip: Speak clearly and wait for the microphone to listen before the next command.</div>
+      </div>
+    `;
+
+    document.getElementById('app').appendChild(overlay);
+
+    document.getElementById('closeVoiceHelp').addEventListener('click', () => overlay.remove());
+    overlay.addEventListener('click', (event) => {
+      if (event.target === overlay) {
+        overlay.remove();
+      }
+    });
   }
 
   // ---------- PROGRESS & STORAGE ----------
@@ -569,14 +973,14 @@ function showToast(message) {
     document.getElementById('popupExample').textContent = example;
     document.getElementById('popupSentence').innerHTML = sentenceWithHighlights;
     
-    popup.style.display = 'flex';
+    popup.classList.add('visible');
     speakLetter(letter);
   }
 
   function hideLetterPopup() {
     const popup = document.getElementById('letterPopup');
     if (popup) {
-      popup.style.display = 'none';
+      popup.classList.remove('visible');
       clearTimeout(popup._autoClose);
     }
   }
@@ -584,7 +988,7 @@ function showToast(message) {
   // ---------- POPUP NAVIGATION ----------
   function showPrevLetter() {
     const popup = document.getElementById('letterPopup');
-    if (!popup || popup.style.display === 'none') return;
+    if (!popup || !popup.classList.contains('visible')) return;
     
     const currentLetter = document.getElementById('popupUpper').textContent;
     const letters = getLettersForTab(currentTab);
@@ -595,7 +999,7 @@ function showToast(message) {
 
   function showNextLetter() {
     const popup = document.getElementById('letterPopup');
-    if (!popup || popup.style.display === 'none') return;
+    if (!popup || !popup.classList.contains('visible')) return;
     
     const currentLetter = document.getElementById('popupUpper').textContent;
     const letters = getLettersForTab(currentTab);
@@ -663,7 +1067,6 @@ function showToast(message) {
           }
 
           showLetterPopup(l);
-          speakLetter(l);
 
           if (!learnedSet.has(l)) {
             learnedSet.add(l);
@@ -700,14 +1103,14 @@ function showToast(message) {
     
     if (gameMode) {
       gameMode = false;
-      if (gameBtn) gameBtn.textContent = '🎮 Matching Game';
+      if (gameBtn) gameBtn.textContent = BUTTON_LABELS.game;
       if (gameBtn) gameBtn.classList.remove('active');
       gameScore = 0;
       gameTotal = 0;
     }
     if (voiceMode) {
       voiceMode = false;
-      if (voiceBtn) voiceBtn.textContent = '🎤 Voice Practice';
+      if (voiceBtn) voiceBtn.textContent = BUTTON_LABELS.voice;
       if (voiceBtn) voiceBtn.classList.remove('active');
       if (recognition) recognition.stop();
     }
@@ -737,7 +1140,7 @@ function showToast(message) {
     
     const dropdown = document.getElementById('languageDropdown');
     if (dropdown) {
-      dropdown.style.display = 'none';
+      dropdown.classList.remove('open');
     }
     
     loadProgress();
@@ -747,7 +1150,7 @@ function showToast(message) {
   function toggleLanguageDropdown() {
     const dropdown = document.getElementById('languageDropdown');
     if (dropdown) {
-      dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+      dropdown.classList.toggle('open');
     }
   }
 
@@ -769,7 +1172,7 @@ function showToast(message) {
       if (selector && !selector.contains(e.target)) {
         const dropdown = document.getElementById('languageDropdown');
         if (dropdown) {
-          dropdown.style.display = 'none';
+          dropdown.classList.remove('open');
         }
       }
     });
@@ -786,6 +1189,7 @@ function showToast(message) {
     const overlay = document.getElementById('writingOverlay');
     if (overlay) {
       if (isWritingMode) {
+        deactivateOtherModes('writing');
         overlay.classList.add('show');
         initWritingCanvas();
         startNewWritingLetter();
@@ -1025,32 +1429,87 @@ function showToast(message) {
     startNewWritingLetter();
   }
 
+  function deactivateOtherModes(activeMode) {
+    if (activeMode !== 'writing' && isWritingMode) {
+      isWritingMode = false;
+      if (writingBtn) {
+        writingBtn.textContent = '✏️ Writing';
+        writingBtn.classList.remove('active');
+      }
+      const writingOverlay = document.getElementById('writingOverlay');
+      if (writingOverlay) {
+        writingOverlay.classList.remove('show');
+      }
+    }
+
+    if (activeMode !== 'game' && gameMode) {
+      gameMode = false;
+      isGameActive = false;
+      if (gameBtn) {
+        gameBtn.textContent = BUTTON_LABELS.game;
+        gameBtn.classList.remove('active');
+      }
+    }
+
+    if (activeMode !== 'voice' && voiceMode) {
+      voiceMode = false;
+      if (voiceBtn) {
+        voiceBtn.textContent = BUTTON_LABELS.voice;
+        voiceBtn.classList.remove('active');
+      }
+      if (recognition) {
+        recognition.stop();
+      }
+    }
+
+    if (activeMode !== 'coloring' && coloringMode) {
+      closeColoringPage();
+    }
+
+    if (activeMode !== 'hunt' && letterHuntActive) {
+      letterHuntActive = false;
+      if (huntTimer) {
+        clearInterval(huntTimer);
+      }
+      const huntBtn = document.getElementById('huntBtn');
+      if (huntBtn) {
+        huntBtn.textContent = BUTTON_LABELS.hunt;
+        huntBtn.classList.remove('active');
+      }
+    }
+
+    if (activeMode !== 'story' && storyMode) {
+      storyMode = false;
+      const storyBtn = document.getElementById('storyBtn');
+      if (storyBtn) {
+        storyBtn.textContent = BUTTON_LABELS.story;
+        storyBtn.classList.remove('active');
+      }
+    }
+
+    if (activeMode !== 'song' && songMode) {
+      songMode = false;
+      const songBtn = document.getElementById('songBtn');
+      if (songBtn) {
+        songBtn.textContent = BUTTON_LABELS.song;
+        songBtn.classList.remove('active');
+      }
+      if (songPlaying) {
+        stopSong();
+      }
+    }
+  }
+
   // ---------- MATCHING GAME ----------
   function toggleGameMode() {
     gameMode = !gameMode;
     if (gameBtn) {
-      gameBtn.textContent = gameMode ? '🎮 Game ON' : '🎮 Matching Game';
+      gameBtn.textContent = gameMode ? BUTTON_LABELS.gameOn : BUTTON_LABELS.game;
       gameBtn.classList.toggle('active', gameMode);
     }
     
     if (gameMode) {
-      if (voiceMode) {
-        voiceMode = false;
-        if (voiceBtn) {
-          voiceBtn.textContent = '🎤 Voice Practice';
-          voiceBtn.classList.remove('active');
-        }
-        if (recognition) recognition.stop();
-      }
-      if (isWritingMode) {
-        isWritingMode = false;
-        if (writingBtn) {
-          writingBtn.textContent = '✏️ Writing';
-          writingBtn.classList.remove('active');
-        }
-        const overlay = document.getElementById('writingOverlay');
-        if (overlay) overlay.classList.remove('show');
-      }
+      deactivateOtherModes('game');
       gameScore = 0;
       gameTotal = 0;
       gameAttempts = 0;
@@ -1264,7 +1723,7 @@ function showToast(message) {
         gameMode = false;
         isGameActive = false;
         if (gameBtn) {
-          gameBtn.textContent = '🎮 Matching Game';
+          gameBtn.textContent = BUTTON_LABELS.game;
           gameBtn.classList.remove('active');
         }
         renderCards();
@@ -1328,29 +1787,12 @@ function showToast(message) {
     
     voiceMode = !voiceMode;
     if (voiceBtn) {
-      voiceBtn.textContent = voiceMode ? '🎤 Voice ON' : '🎤 Voice Practice';
+      voiceBtn.textContent = voiceMode ? BUTTON_LABELS.voiceOn : BUTTON_LABELS.voice;
       voiceBtn.classList.toggle('active', voiceMode);
     }
     
     if (voiceMode) {
-      if (gameMode) {
-        gameMode = false;
-        if (gameBtn) {
-          gameBtn.textContent = '🎮 Matching Game';
-          gameBtn.classList.remove('active');
-        }
-        gameScore = 0;
-        gameTotal = 0;
-      }
-      if (isWritingMode) {
-        isWritingMode = false;
-        if (writingBtn) {
-          writingBtn.textContent = '✏️ Writing';
-          writingBtn.classList.remove('active');
-        }
-        const overlay = document.getElementById('writingOverlay');
-        if (overlay) overlay.classList.remove('show');
-      }
+      deactivateOtherModes('voice');
       startVoicePractice();
     } else {
       if (recognition) recognition.stop();
@@ -1397,7 +1839,7 @@ function showToast(message) {
     document.getElementById('stopVoiceBtn').addEventListener('click', function() {
       voiceMode = false;
       if (voiceBtn) {
-        voiceBtn.textContent = '🎤 Voice Practice';
+        voiceBtn.textContent = BUTTON_LABELS.voice;
         voiceBtn.classList.remove('active');
       }
       if (recognition) recognition.stop();
@@ -1452,6 +1894,71 @@ function showToast(message) {
     const voiceTypeBtn = document.getElementById('voiceTypeBtn');
     if (voiceTypeBtn) {
       voiceTypeBtn.addEventListener('click', toggleChildVoice);
+    }
+
+    const voiceSettingsBtn = document.getElementById('voiceSettingsBtn');
+    if (voiceSettingsBtn) {
+      voiceSettingsBtn.addEventListener('click', openVoiceSettingsPanel);
+    }
+
+    const voiceHelpBtn = document.getElementById('voiceHelpBtn');
+    if (voiceHelpBtn) {
+      voiceHelpBtn.addEventListener('click', openVoiceHelpPanel);
+    }
+
+    const huntBtn = document.getElementById('huntBtn');
+    if (huntBtn) {
+      huntBtn.addEventListener('click', startLetterHunt);
+    }
+
+    const coloringBtn = document.getElementById('coloringBtn');
+    if (coloringBtn) {
+      coloringBtn.addEventListener('click', toggleColoringMode);
+    }
+
+    const storyBtn = document.getElementById('storyBtn');
+    if (storyBtn) {
+      storyBtn.addEventListener('click', toggleStoryMode);
+    }
+
+    const songBtn = document.getElementById('songBtn');
+    if (songBtn) {
+      songBtn.addEventListener('click', toggleSongMode);
+    }
+
+    const voiceNavBtn = document.getElementById('voiceNavBtn');
+    if (voiceNavBtn) {
+      voiceNavBtn.addEventListener('click', toggleVoiceNavigation);
+    }
+
+    const themeBtn = document.getElementById('themeBtn');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', showThemeSelector);
+    }
+
+    const nightModeBtn = document.getElementById('nightModeBtn');
+    if (nightModeBtn) {
+      nightModeBtn.addEventListener('click', toggleNightMode);
+    }
+
+    const avatarBtn = document.getElementById('avatarBtn');
+    if (avatarBtn) {
+      avatarBtn.addEventListener('click', toggleAvatarCreator);
+    }
+
+    const dictionaryBtn = document.getElementById('dictionaryBtn');
+    if (dictionaryBtn) {
+      dictionaryBtn.addEventListener('click', toggleDictionary);
+    }
+
+    const dashboardBtn = document.getElementById('dashboardBtn');
+    if (dashboardBtn) {
+      dashboardBtn.addEventListener('click', showDashboard);
+    }
+
+    const parentBtn = document.getElementById('parentBtn');
+    if (parentBtn) {
+      parentBtn.addEventListener('click', openParentDashboard);
     }
 
     // Writing overlay controls
@@ -1547,84 +2054,7 @@ function showToast(message) {
     }
   }
 
-  // ---------- BOOT ----------
-  function init() {
-    // === HIDE LOADING SCREEN ===
-  const loadingScreen = document.getElementById('loadingScreen');
-  const app = document.getElementById('app');
-  if (loadingScreen && app) {
-    setTimeout(() => {
-      loadingScreen.classList.add('hidden');
-      app.style.display = 'block';
-    }, 500);
-  }
-  // === SAFETY CHECK: Verify critical elements exist ===
-  try {
-    const criticalElements = [
-      'cardsGrid', 'progressBadge', 'celebrationToast',
-      'writingBtn', 'gameBtn', 'voiceBtn'
-    ];
-    
-    criticalElements.forEach(id => {
-      if (!document.getElementById(id)) {
-        console.warn(`⚠️ Element #${id} not found!`);
-      }
-    });
-    
-    if (!window.speechSynthesis) {
-      console.warn('⚠️ Speech Synthesis not supported in this browser');
-    }
-    
-    const canvas = document.getElementById('writingCanvas');
-    if (canvas && !canvas.getContext) {
-      console.warn('⚠️ Canvas not supported in this browser');
-    }
-  } catch (e) {
-    console.error('Init error:', e);
-  }
-  // === END SAFETY CHECK ==
-
-    loadProgress();
-    initTabs();
-    initButtons();
-    renderCards();
-    registerServiceWorker();
-    loadAvatar();
-    // Load theme
-  loadTheme();
   
-  // Load progress data
-  loadProgressData();
-  // Update streak
-  updateStreak();
-
-  // Initialize all buttons
-  document.getElementById('dashboardBtn')?.addEventListener('click', showDashboard);
-  document.getElementById('parentBtn')?.addEventListener('click', openParentDashboard);
-  document.getElementById('themeBtn')?.addEventListener('click', showThemeSelector);
-  document.getElementById('huntBtn')?.addEventListener('click', startLetterHunt);
-  document.getElementById('coloringBtn')?.addEventListener('click', toggleColoringMode);
-  document.getElementById('voiceNavBtn')?.addEventListener('click', toggleVoiceNavigation);
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.ready.then(registration => {
-        registration.update();
-      });
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        if (window.speechSynthesis) {
-          window.speechSynthesis.cancel();
-        }
-        if (recognition) recognition.stop();
-      }
-    });
-  }
-
-  // App initialization is now handled by the welcome screen
-// The welcome screen will call init() when "Let's Go!" is clicked
-// This prevents the app from loading before the welcome animation
 
 
 // === OFFLINE INDICATOR ===
@@ -1694,21 +2124,25 @@ function createFloatingHeart() {
 }
 
 // Create hearts periodically
-let heartInterval;
-footer.addEventListener('mouseenter', function() {
-  heartInterval = setInterval(() => {
-    if (document.querySelectorAll('.floating-heart').length < 5) {
-      createFloatingHeart();
-    }
-  }, 500);
-});
+const footerElement = document.querySelector('.app-footer');
+if (footerElement) {
+  let heartInterval;
+  
+  footerElement.addEventListener('mouseenter', function() {
+    heartInterval = setInterval(() => {
+      if (document.querySelectorAll('.floating-heart').length < 5) {
+        createFloatingHeart();
+      }
+    }, 500);
+  });
 
-footer.addEventListener('mouseleave', function() {
-  clearInterval(heartInterval);
-  setTimeout(() => {
-    document.querySelectorAll('.floating-heart').forEach(h => h.remove());
-  }, 1000);
-});
+  footerElement.addEventListener('mouseleave', function() {
+    clearInterval(heartInterval);
+    setTimeout(() => {
+      document.querySelectorAll('.floating-heart').forEach(h => h.remove());
+    }, 1000);
+  });
+}
 // === END FLOATING HEARTS ===
 
 // ============================================
@@ -2097,6 +2531,7 @@ function toggleColoringMode() {
   }
   
   if (coloringMode) {
+    deactivateOtherModes('coloring');
     openColoringPage();
   } else {
     closeColoringPage();
@@ -2306,62 +2741,204 @@ function colorPixel(ctx, x, y) {
 const PARENT_PASSWORD = 'Makenna2026'; // Strong password - change this!
 
 function openParentDashboard() {
-  // First, ask for password
-  const password = prompt('🔒 Enter Parent Password:');
-  if (password !== PARENT_PASSWORD) {
-    showToast('❌ Incorrect password!');
+  const existingPrompt = document.getElementById('parentPasswordOverlay');
+  if (existingPrompt) {
+    existingPrompt.remove();
     return;
   }
-  
-  // Build parent dashboard
+
+  const passwordOverlay = document.createElement('div');
+  passwordOverlay.className = 'parent-password-overlay';
+  passwordOverlay.id = 'parentPasswordOverlay';
+  passwordOverlay.innerHTML = `
+    <div class="parent-password-dialog">
+      <button id="closeParentPassword" class="close-btn">✕</button>
+      <h2>🔒 Parent Access</h2>
+      <p class="parent-password-copy">Enter the parent password to open the dashboard.</p>
+      <form id="parentPasswordForm" class="parent-password-form">
+        <input id="parentPasswordInput" class="parent-password-input" type="password" placeholder="Parent password" autocomplete="current-password" />
+        <div class="parent-password-actions">
+          <button type="submit" class="action-btn">Open Dashboard</button>
+          <button type="button" id="cancelParentPassword" class="action-btn secondary">Cancel</button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  document.getElementById('app').appendChild(passwordOverlay);
+
+  const closePasswordOverlay = () => passwordOverlay.remove();
+  document.getElementById('closeParentPassword').addEventListener('click', closePasswordOverlay);
+  document.getElementById('cancelParentPassword').addEventListener('click', closePasswordOverlay);
+
+  passwordOverlay.addEventListener('click', (e) => {
+    if (e.target === passwordOverlay) {
+      closePasswordOverlay();
+    }
+  });
+
+  const passwordInput = document.getElementById('parentPasswordInput');
+  if (passwordInput) {
+    passwordInput.focus();
+  }
+
+  document.getElementById('parentPasswordForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    if (!passwordInput || passwordInput.value !== PARENT_PASSWORD) {
+      showToast('❌ Incorrect password!');
+      if (passwordInput) {
+        passwordInput.value = '';
+        passwordInput.focus();
+      }
+      return;
+    }
+
+    closePasswordOverlay();
+    showParentDashboard();
+  });
+}
+
+function showParentDashboard() {
   const overlay = document.createElement('div');
   overlay.className = 'parent-dashboard-overlay';
   overlay.id = 'parentDashboardOverlay';
   
   const learned = progressData.lettersLearned.length;
+  const completionPercent = Math.round((learned / 26) * 100);
   const totalTimeMinutes = Math.floor(progressData.totalTime / 60);
+  const achievementsUnlocked = Object.values(progressData.achievements).filter(Boolean).length;
   const accuracy = progressData.correctAnswers + progressData.gameWins > 0 
     ? Math.round(((progressData.correctAnswers + progressData.gameWins) / 
        (progressData.correctAnswers + progressData.wrongAnswers + progressData.gameWins + progressData.gameLosses)) * 100) 
     : 0;
+  const nextFocus = learned < 10 ? 'Keep exploring new letters daily.' : 'Great progress. Focus on voice and writing practice.';
+  const trendSnapshotKey = 'makennaParentTrendSnapshot';
+  let trendSnapshot = null;
+
+  try {
+    trendSnapshot = JSON.parse(localStorage.getItem(trendSnapshotKey) || 'null');
+  } catch (error) {
+    trendSnapshot = null;
+  }
+
+  const trendLetters = trendSnapshot ? learned - (Number(trendSnapshot.learned) || 0) : 0;
+  const trendWins = trendSnapshot ? progressData.gameWins - (Number(trendSnapshot.gameWins) || 0) : 0;
+  const trendStreak = trendSnapshot ? progressData.currentStreak - (Number(trendSnapshot.currentStreak) || 0) : 0;
+  const trendMinutes = trendSnapshot
+    ? Math.max(0, Math.round((progressData.totalTime - (Number(trendSnapshot.totalTime) || 0)) / 60))
+    : 0;
+
+  localStorage.setItem(
+    trendSnapshotKey,
+    JSON.stringify({
+      learned,
+      gameWins: progressData.gameWins,
+      currentStreak: progressData.currentStreak,
+      totalTime: progressData.totalTime,
+      timestamp: Date.now()
+    })
+  );
+
+  const formatTrend = (value, suffix = '') => {
+    if (value > 0) return `+${value}${suffix}`;
+    if (value < 0) return `${value}${suffix}`;
+    return `0${suffix}`;
+  };
+
+  const trendCards = [
+    {
+      icon: '🔤',
+      label: 'Letters',
+      value: formatTrend(trendLetters),
+      state: trendLetters > 0 ? 'up' : trendLetters < 0 ? 'down' : 'flat'
+    },
+    {
+      icon: '🎮',
+      label: 'Wins',
+      value: formatTrend(trendWins),
+      state: trendWins > 0 ? 'up' : trendWins < 0 ? 'down' : 'flat'
+    },
+    {
+      icon: '🔥',
+      label: 'Streak',
+      value: formatTrend(trendStreak),
+      state: trendStreak > 0 ? 'up' : trendStreak < 0 ? 'down' : 'flat'
+    },
+    {
+      icon: '⏱️',
+      label: 'Practice',
+      value: formatTrend(trendMinutes, 'm'),
+      state: trendMinutes > 0 ? 'up' : 'flat'
+    }
+  ];
   
   overlay.innerHTML = `
     <div class="parent-dashboard-container">
       <button id="closeParentDashboard" class="close-btn">✕</button>
-      <h2>👨‍👩‍👧 Parent Dashboard</h2>
-      <p class="parent-subtitle">Makenna's Learning Progress</p>
+      <div class="parent-dashboard-hero">
+        <div>
+          <h2>👨‍👩‍👧 Parent Dashboard</h2>
+          <p class="parent-subtitle">Makenna's Learning Progress</p>
+        </div>
+        <div class="parent-completion-card">
+          <span class="parent-completion-label">Completion</span>
+          <span class="parent-completion-value">${completionPercent}%</span>
+          <div class="parent-completion-track">
+            <div class="parent-completion-fill" style="width: ${completionPercent}%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="parent-trend-row">
+        <span class="parent-trend-title">Since last check</span>
+        <div class="parent-trend-grid">
+          ${trendCards.map((trend, index) => `
+            <div class="parent-trend-chip ${trend.state}" style="--parent-delay:${240 + (index * 40)}ms">
+              <span class="parent-trend-icon">${trend.icon}</span>
+              <span class="parent-trend-text">${trend.label}</span>
+              <strong>${trend.value}</strong>
+            </div>
+          `).join('')}
+        </div>
+      </div>
       
       <div class="parent-stats-grid">
-        <div class="parent-stat">
+        <div class="parent-stat" style="--parent-delay:0ms">
           <span class="parent-stat-icon">📚</span>
           <span class="parent-stat-number">${learned}/26</span>
           <span class="parent-stat-label">Letters Learned</span>
         </div>
-        <div class="parent-stat">
+        <div class="parent-stat" style="--parent-delay:40ms">
           <span class="parent-stat-icon">🔥</span>
           <span class="parent-stat-number">${progressData.currentStreak}</span>
           <span class="parent-stat-label">Day Streak</span>
         </div>
-        <div class="parent-stat">
+        <div class="parent-stat" style="--parent-delay:80ms">
           <span class="parent-stat-icon">⏱️</span>
           <span class="parent-stat-number">${totalTimeMinutes}m</span>
           <span class="parent-stat-label">Learning Time</span>
         </div>
-        <div class="parent-stat">
+        <div class="parent-stat" style="--parent-delay:120ms">
           <span class="parent-stat-icon">🎯</span>
           <span class="parent-stat-number">${accuracy}%</span>
           <span class="parent-stat-label">Accuracy</span>
         </div>
-        <div class="parent-stat">
+        <div class="parent-stat" style="--parent-delay:160ms">
           <span class="parent-stat-icon">🎮</span>
           <span class="parent-stat-number">${progressData.gameWins}</span>
           <span class="parent-stat-label">Game Wins</span>
         </div>
-        <div class="parent-stat">
+        <div class="parent-stat" style="--parent-delay:200ms">
           <span class="parent-stat-icon">🏆</span>
-          <span class="parent-stat-number">${Object.values(progressData.achievements).filter(Boolean).length}</span>
+          <span class="parent-stat-number">${achievementsUnlocked}</span>
           <span class="parent-stat-label">Achievements</span>
         </div>
+      </div>
+
+      <div class="parent-insight-card">
+        <h3>💡 Coaching Insight</h3>
+        <p>${nextFocus}</p>
       </div>
       
       <div class="parent-learned-letters">
@@ -2612,15 +3189,12 @@ function startLetterHunt() {
   letterHuntActive = !letterHuntActive;
   const btn = document.getElementById('huntBtn');
   if (btn) {
-    btn.textContent = letterHuntActive ? '🔍 Hunt ON' : '🔍 Letter Hunt';
+    btn.textContent = letterHuntActive ? BUTTON_LABELS.huntOn : BUTTON_LABELS.hunt;
     btn.classList.toggle('active', letterHuntActive);
   }
   
   if (letterHuntActive) {
-    // Exit other modes
-    if (gameMode) toggleGameMode();
-    if (voiceMode) toggleVoiceMode();
-    if (isWritingMode) toggleWritingMode();
+    deactivateOtherModes('hunt');
     
     // Show hunt mode
     const letters = getLettersForTab(currentTab);
@@ -2733,7 +3307,7 @@ function renderHuntGame() {
     letterHuntActive = false;
     const btn = document.getElementById('huntBtn');
     if (btn) {
-      btn.textContent = '🔍 Letter Hunt';
+      btn.textContent = BUTTON_LABELS.hunt;
       btn.classList.remove('active');
     }
     renderCards();
@@ -2981,25 +3555,100 @@ function getLetterPoints(letter) {
 let voiceNavActive = false;
 let voiceNavRecognition = null;
 
+function removeVoiceNavPanel() {
+  const panel = document.getElementById('voiceNavPanel');
+  if (panel) {
+    panel.remove();
+  }
+}
+
+function showVoiceNavPanel(statusText, showPermissionHint = false) {
+  removeVoiceNavPanel();
+
+  const panel = document.createElement('div');
+  panel.id = 'voiceNavPanel';
+  panel.className = 'voice-nav-panel';
+  panel.innerHTML = `
+    <button type="button" class="voice-nav-close" id="voiceNavCloseBtn" aria-label="Close voice nav panel">✕</button>
+    <div class="voice-nav-status">
+      <span class="voice-nav-dot ${voiceNavActive ? 'live' : 'idle'}"></span>
+      <h3>🎙️ Voice Nav ${voiceNavActive ? 'Listening' : 'Ready'}</h3>
+    </div>
+    <p>${statusText}</p>
+    <div class="voice-nav-tests">
+      <button type="button" class="voice-nav-test-btn" data-voice-test="abc">Try: abc</button>
+      <button type="button" class="voice-nav-test-btn" data-voice-test="vowels">Try: vowels</button>
+      <button type="button" class="voice-nav-test-btn" data-voice-test="story">Try: story</button>
+      <button type="button" class="voice-nav-test-btn" data-voice-test="song">Try: song</button>
+      <button type="button" class="voice-nav-test-btn" data-voice-test="stop voice">Try: stop voice</button>
+    </div>
+    <ul>
+      <li>Say “abc”, “vowels”, or “consonants” to jump to tabs.</li>
+      <li>Say “story” or “song” to open those activities.</li>
+      <li>Say “stop voice” to turn Voice Nav off.</li>
+    </ul>
+    ${showPermissionHint ? '<p>Microphone permission is needed for live listening. The command guide still shows here.</p>' : ''}
+  `;
+
+  document.body.appendChild(panel);
+
+  panel.querySelectorAll('[data-voice-test]').forEach(button => {
+    button.addEventListener('click', () => {
+      const command = button.getAttribute('data-voice-test') || '';
+      if (!command) {
+        return;
+      }
+      processVoiceCommand(command);
+    });
+  });
+
+  const closeBtn = panel.querySelector('#voiceNavCloseBtn');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      removeVoiceNavPanel();
+    });
+  }
+}
+
+function stopVoiceNavigationSession(removePanel = true) {
+  voiceNavActive = false;
+  if (voiceNavRecognition) {
+    try {
+      voiceNavRecognition.onend = null;
+      voiceNavRecognition.stop();
+    } catch (_) {}
+    voiceNavRecognition = null;
+  }
+
+  const btn = document.getElementById('voiceNavBtn');
+  if (btn) {
+    btn.textContent = BUTTON_LABELS.voiceNav;
+    btn.classList.remove('active');
+  }
+  if (removePanel) {
+    removeVoiceNavPanel();
+  }
+}
+
 function toggleVoiceNavigation() {
   if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
     showToast('⚠️ Voice navigation not supported in this browser');
+    showVoiceNavPanel('This browser does not support voice navigation.', true);
     return;
   }
   
   voiceNavActive = !voiceNavActive;
   const btn = document.getElementById('voiceNavBtn');
   if (btn) {
-    btn.textContent = voiceNavActive ? '🎙️ Voice ON' : '🎙️ Voice Nav';
+    btn.textContent = voiceNavActive ? BUTTON_LABELS.voiceNavOn : BUTTON_LABELS.voiceNav;
     btn.classList.toggle('active', voiceNavActive);
   }
   
   if (voiceNavActive) {
+    showVoiceNavPanel('Voice navigation is on. Say a command from the list below.');
     startVoiceNavigation();
   } else {
-    if (voiceNavRecognition) {
-      voiceNavRecognition.stop();
-    }
+    stopVoiceNavigationSession();
   }
 }
 
@@ -3018,21 +3667,38 @@ function startVoiceNavigation() {
   voiceNavRecognition.onerror = function(event) {
     if (event.error === 'not-allowed') {
       showToast('⚠️ Please allow microphone access for voice navigation');
-      voiceNavActive = false;
-      const btn = document.getElementById('voiceNavBtn');
-      if (btn) {
-        btn.textContent = '🎙️ Voice Nav';
-        btn.classList.remove('active');
-      }
+      showVoiceNavPanel('Microphone access is blocked right now.', true);
+      stopVoiceNavigationSession(false);
     }
+  };
+
+  voiceNavRecognition.onend = function() {
+    if (!voiceNavActive) {
+      return;
+    }
+
+    setTimeout(() => {
+      if (voiceNavActive && voiceNavRecognition) {
+        try {
+          voiceNavRecognition.start();
+        } catch (_) {}
+      }
+    }, 250);
   };
   
   voiceNavRecognition.start();
+  showVoiceNavPanel('Listening now. Say “abc”, “vowels”, “consonants”, “story”, or “song”.');
   showToast('🎙️ Voice navigation active! Say a command...');
 }
 
 function processVoiceCommand(command) {
   console.log('Voice command:', command);
+
+  if (command.includes('stop voice') || command.includes('stop navigation') || command.includes('exit voice nav') || command === 'stop') {
+    stopVoiceNavigationSession();
+    showToast('🎙️ Voice navigation stopped');
+    return;
+  }
   
   // Letter commands
   const letters = ALPHABET;
@@ -3104,7 +3770,7 @@ function processVoiceCommand(command) {
   }
   
   // Navigation commands
-  if (command.includes('alphabet') || command.includes('all letters')) {
+  if (command.includes('alphabet') || command.includes('all letters') || command.includes('abc')) {
     switchTab('alphabet');
     speakLetter('Showing all letters!');
     return;
@@ -3119,6 +3785,22 @@ function processVoiceCommand(command) {
   if (command.includes('consonants')) {
     switchTab('consonants');
     speakLetter('Showing consonants!');
+    return;
+  }
+
+  if (command.includes('story') || command.includes('read story')) {
+    if (!storyMode) {
+      toggleStoryMode();
+    }
+    speakLetter('Opening story mode!');
+    return;
+  }
+
+  if (command.includes('song') || command.includes('play song') || command.includes('alphabet song')) {
+    if (!songMode) {
+      toggleSongMode();
+    }
+    speakLetter('Opening alphabet song!');
     return;
   }
   
@@ -3211,23 +3893,18 @@ let currentStory = null;
 let currentPage = 0;
 let storyMode = false;
 let storyReadAlong = false;
+let storyReadToken = 0;
 
 function toggleStoryMode() {
   storyMode = !storyMode;
   const btn = document.getElementById('storyBtn');
   if (btn) {
-    btn.textContent = storyMode ? '📖 Story ON' : '📖 Story Mode';
+    btn.textContent = storyMode ? BUTTON_LABELS.storyOn : BUTTON_LABELS.story;
     btn.classList.toggle('active', storyMode);
   }
   
   if (storyMode) {
-    // Exit other modes
-    if (gameMode) toggleGameMode();
-    if (voiceMode) toggleVoiceMode();
-    if (isWritingMode) toggleWritingMode();
-    if (coloringMode) toggleColoringMode();
-    if (letterHuntActive) startLetterHunt();
-    
+    deactivateOtherModes('story');
     showStorySelector();
   } else {
     renderCards();
@@ -3275,7 +3952,7 @@ function showStorySelector() {
     storyMode = false;
     const btn = document.getElementById('storyBtn');
     if (btn) {
-      btn.textContent = '📖 Story Mode';
+      btn.textContent = BUTTON_LABELS.story;
       btn.classList.remove('active');
     }
     renderCards();
@@ -3388,33 +4065,39 @@ function renderStoryPage() {
 }
 
 function readStoryPageAloud(text) {
-  // Read with highlighting
+  storyReadToken += 1;
+  const token = storyReadToken;
   const words = text.split(' ');
-  let wordIndex = 0;
-  
-  function speakWord() {
-    if (wordIndex >= words.length) return;
-    
-    const word = words[wordIndex];
-    speakLetter(word);
-    
-    // Highlight current word in the story text
-    const storyText = document.querySelector('.story-text');
-    if (storyText) {
-      const highlightedText = words.map((w, i) => {
-        if (i === wordIndex) {
-          return `<span class="highlight-word">${w}</span>`;
-        }
-        return w;
-      }).join(' ');
-      storyText.innerHTML = highlightedText;
-    }
-    
-    wordIndex++;
-    setTimeout(speakWord, 600);
+  const storyText = document.querySelector('.story-text');
+  if (storyText) {
+    storyText.innerHTML = words
+      .map((w, i) => `<span class="story-word" data-word-index="${i}">${w}</span>`)
+      .join(' ');
   }
-  
-  speakWord();
+
+  lastSpokenText = '';
+  speakLetter(text);
+
+  const interval = Math.max(180, Math.floor((getVoiceSettings(useChildVoice, (LANGUAGE_DATA[currentLanguage] || {}).voiceLang || 'en-US').rate || 0.8) * 300));
+  let wordIndex = 0;
+
+  const highlightLoop = () => {
+    if (token !== storyReadToken || !storyMode) {
+      return;
+    }
+
+    const spans = document.querySelectorAll('.story-word');
+    spans.forEach((span, idx) => {
+      span.classList.toggle('highlight-word', idx === wordIndex);
+    });
+
+    wordIndex += 1;
+    if (wordIndex < words.length) {
+      setTimeout(highlightLoop, interval);
+    }
+  };
+
+  highlightLoop();
 }
 
 
@@ -3465,18 +4148,12 @@ function toggleSongMode() {
   songMode = !songMode;
   const btn = document.getElementById('songBtn');
   if (btn) {
-    btn.textContent = songMode ? '🎵 Song ON' : '🎵 Alphabet Song';
+    btn.textContent = songMode ? BUTTON_LABELS.songOn : BUTTON_LABELS.song;
     btn.classList.toggle('active', songMode);
   }
   
   if (songMode) {
-    if (gameMode) toggleGameMode();
-    if (voiceMode) toggleVoiceMode();
-    if (isWritingMode) toggleWritingMode();
-    if (coloringMode) toggleColoringMode();
-    if (letterHuntActive) startLetterHunt();
-    if (storyMode) toggleStoryMode();
-    
+    deactivateOtherModes('song');
     renderSongPage();
   } else {
     if (songPlaying) stopSong();
@@ -3526,7 +4203,7 @@ function renderSongPage() {
     songMode = false;
     const btn = document.getElementById('songBtn');
     if (btn) {
-      btn.textContent = '🎵 Alphabet Song';
+      btn.textContent = BUTTON_LABELS.song;
       btn.classList.remove('active');
     }
     stopSong();
@@ -3535,9 +4212,18 @@ function renderSongPage() {
 }
 
 function playSong() {
+  if (!songMode) {
+    return;
+  }
+
+  const playBtn = document.getElementById('playSongBtn');
+  if (!playBtn) {
+    return;
+  }
+
   if (songPlaying) return;
   songPlaying = true;
-  currentSongLetter = 0;
+  playBtn.textContent = '▶️ Playing...';
   speakSongLetter();
 }
 
@@ -3546,12 +4232,15 @@ function speakSongLetter() {
     // Song complete!
     songPlaying = false;
     showToast('🎵 Alphabet Song complete! Great job Makenna! 🌟');
-    document.getElementById('playSongBtn').textContent = '▶️ Play';
+    const playBtn = document.getElementById('playSongBtn');
+    if (playBtn) {
+      playBtn.textContent = '▶️ Play';
+    }
     return;
   }
   
   const item = ALPHABET_SONG.lyrics[currentSongLetter];
-  const text = `${item.letter} is for ${item.word} ${item.emoji}`;
+  const text = `${item.letter} is for ${item.word}`;
   
   // Highlight current card
   document.querySelectorAll('.song-card').forEach((card, index) => {
@@ -3567,7 +4256,10 @@ function speakSongLetter() {
 function pauseSong() {
   songPlaying = false;
   clearTimeout(songTimer);
-  document.getElementById('playSongBtn').textContent = '▶️ Resume';
+  const playBtn = document.getElementById('playSongBtn');
+  if (playBtn) {
+    playBtn.textContent = '▶️ Resume';
+  }
 }
 
 function stopSong() {
@@ -3577,7 +4269,10 @@ function stopSong() {
   document.querySelectorAll('.song-card').forEach(card => {
     card.classList.remove('active');
   });
-  document.getElementById('playSongBtn').textContent = '▶️ Play';
+  const playBtn = document.getElementById('playSongBtn');
+  if (playBtn) {
+    playBtn.textContent = '▶️ Play';
+  }
   if (window.speechSynthesis) {
     window.speechSynthesis.cancel();
   }
@@ -3599,7 +4294,7 @@ function toggleNightMode() {
   
   const btn = document.getElementById('nightModeBtn');
   if (btn) {
-    btn.textContent = nightMode ? '🌙 Night ON' : '🌙 Night Mode';
+    btn.textContent = nightMode ? BUTTON_LABELS.nightModeOn : BUTTON_LABELS.nightMode;
     btn.classList.toggle('active', nightMode);
   }
   // === ADD VOICE SUPPORT ===
@@ -3655,7 +4350,7 @@ const AVATAR_OPTIONS = {
 };
 
 function toggleAvatarCreator() {
-  / Speak welcome message
+  // Speak welcome message
   speakLetter(`Hello Makenna! Let's create your special buddy! Choose how your friend looks! 🎨`);
 
   const overlay = document.getElementById('avatarOverlay');
@@ -4432,7 +5127,7 @@ const DICTIONARY = {
     { word: 'Fat', definition: 'Having extra weight on the body.' },
     { word: 'Father', definition: 'A male parent.' },
     { word: 'Fear', definition: 'The feeling of being afraid.' },
-    { word: 'Feather', definition: 'A light part of a bird's covering.' },
+    { word: "Feather', definition: 'A light part of a birds covering." },
     { word: 'Feel', definition: 'To touch or have an emotion.' },
     { word: 'Feet', definition: 'The plural of foot; the body parts you stand on.' },
     { word: 'Fence', definition: 'A barrier made of wood or wire.' },
@@ -5510,7 +6205,7 @@ function toggleDictionary() {
   });
   
   // Speak word
-  document.addEventListener('click', function(e) {
+  dictOverlay.addEventListener('click', function(e) {
     if (e.target.classList.contains('dict-speak-btn')) {
       const word = e.target.dataset.word;
       const definition = e.target.dataset.definition;

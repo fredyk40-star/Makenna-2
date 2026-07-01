@@ -20,12 +20,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Makenna Alphabet Learning">
   
-  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='100' fill='%23ff006a'/%3E%3Ctext x='256' y='340' font-size='280' text-anchor='middle' fill='white' font-family='system-ui%2C sans-serif' font-weight='700'%3EA%3C/text%3E%3C/svg%3E">
 
   <!-- styles -->
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=9">
   <!-- Global site tag (gtag.js) - Google Analytics -->
-<script async src="https://googletagmanager.com"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
@@ -115,7 +115,7 @@
       <p>Loading...</p>
     </div>
   </div>
-  <div id="app" role="main" style="display: none;">
+  <div id="app" role="main">
   <header class="app-header">
     <h1>Makenna's Alphabet</h1>
     <p class="subhead">learn &amp; play with letters!</p>
@@ -128,6 +128,8 @@
   <button id="storyBtn" class="header-btn">📖 Story</button>
   <button id="songBtn" class="header-btn">🎵 Song</button>
   <button id="voiceTypeBtn" class="header-btn">👶 Child Voice</button>
+  <button id="voiceSettingsBtn" class="header-btn">🔊 Voice Settings</button>
+  <button id="voiceHelpBtn" class="header-btn">💬 Voice Help</button>
   <button id="voiceNavBtn" class="header-btn">🎙️ Voice Nav</button>
   <button id="themeBtn" class="header-btn">🎨 Theme</button>
   <button id="nightModeBtn" class="header-btn">🌙 Night Mode</button>
@@ -138,7 +140,7 @@
 
   <div class="language-selector">
     <button id="languageToggle" class="lang-btn">🌐 English</button>
-    <div id="languageDropdown" class="language-dropdown" style="display: none;">
+    <div id="languageDropdown" class="language-dropdown">
       <button class="lang-option" data-lang="en">🇬🇧 English</button>
       <button class="lang-option" data-lang="fr">🇫🇷 Français</button>
       <button class="lang-option" data-lang="tw">🇬🇭 Twi</button>
@@ -161,7 +163,7 @@
   <section class="cards-grid" id="cardsGrid" aria-label="Alphabet cards"></section>
 
   <div id="celebrationToast" class="celebration-toast" aria-hidden="true">🎉✨</div>
-  <div id="offlineIndicator" style="display: none;">
+  <div id="offlineIndicator">
   📡 You're offline. Voice features may not work.
 </div>
 
@@ -190,14 +192,14 @@
     
     <!-- Color Palette -->
     <div class="color-palette">
-      <button class="color-btn active" data-color="#7c3aed" style="background: #7c3aed;"></button>
-      <button class="color-btn" data-color="#ef4444" style="background: #ef4444;"></button>
-      <button class="color-btn" data-color="#3b82f6" style="background: #3b82f6;"></button>
-      <button class="color-btn" data-color="#22c55e" style="background: #22c55e;"></button>
-      <button class="color-btn" data-color="#f59e0b" style="background: #f59e0b;"></button>
-      <button class="color-btn" data-color="#ec4899" style="background: #ec4899;"></button>
-      <button class="color-btn" data-color="#14b8a6" style="background: #14b8a6;"></button>
-      <button class="color-btn" data-color="#f97316" style="background: #f97316;"></button>
+      <button class="color-btn active" data-color="#7c3aed" aria-label="Purple writing color" title="Purple writing color"></button>
+      <button class="color-btn" data-color="#ef4444" aria-label="Red writing color" title="Red writing color"></button>
+      <button class="color-btn" data-color="#3b82f6" aria-label="Blue writing color" title="Blue writing color"></button>
+      <button class="color-btn" data-color="#22c55e" aria-label="Green writing color" title="Green writing color"></button>
+      <button class="color-btn" data-color="#f59e0b" aria-label="Gold writing color" title="Gold writing color"></button>
+      <button class="color-btn" data-color="#ec4899" aria-label="Pink writing color" title="Pink writing color"></button>
+      <button class="color-btn" data-color="#14b8a6" aria-label="Teal writing color" title="Teal writing color"></button>
+      <button class="color-btn" data-color="#f97316" aria-label="Orange writing color" title="Orange writing color"></button>
     </div>
     
     <!-- Controls -->
@@ -219,7 +221,7 @@
 </div>
 
   <!-- Letter Detail Popup -->
-  <div id="letterPopup" class="letter-popup" style="display: none;">
+  <div id="letterPopup" class="letter-popup">
     <div class="popup-content">
       <!-- Close Button -->
       <button id="closePopup" class="popup-close">✕</button>
@@ -241,7 +243,7 @@
       
       <!-- Progress Bar -->
       <div class="popup-progress">
-        <div class="progress-bar" id="popupProgress" style="width: 0%;"></div>
+        <div class="progress-bar" id="popupProgress"></div>
       </div>
       
       <!-- Navigation Buttons (Previous/Next) -->
@@ -278,6 +280,6 @@
   </footer>
 </div>
 </div>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

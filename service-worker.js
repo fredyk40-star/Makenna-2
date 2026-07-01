@@ -1,5 +1,5 @@
 // service-worker.js
-const CACHE_NAME = 'makenna-alphabet-v7';
+const CACHE_NAME = 'makenna-alphabet-v9';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
